@@ -24,7 +24,10 @@ window.PA_CONFIG = {
   WORKSPACES: [
     { id: "auto",      label: "Auto - pick for me" },
     { id: "parallax",  label: "ParallaxAI" },
-    { id: "launcht",   label: "Launcht Marketing" },
+    // Relabelled 12/09/2026 at Tarryn's request: the agency is Assay House (LAUNCHT is now
+    // the start-up platform product). The id stays "launcht" - the filer, the executor and
+    // every state file key on it, and pa-task-filer.py already routes it to ASSAY WORKSPACE.
+    { id: "launcht",   label: "Assay House" },
     { id: "fueltap",   label: "FuelTap" },
     { id: "qrtip",     label: "QR-TIP" },
     { id: "tarryn",    label: "Tarryn" },
