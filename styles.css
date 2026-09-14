@@ -162,6 +162,29 @@ body {
 .decision-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .decision-actions button { flex: 1; min-width: 70px; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--cream-2); font-weight: 600; cursor: pointer; }
 
+/* WhatsApp tab */
+.wa-thread { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.wa-thread-header { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--white); }
+.wa-thread-title { flex: 1; font-weight: 700; font-size: 15px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wa-handback-btn { width: auto; margin: 0; padding: 8px 14px; font-size: 13px; background: var(--steel); color: var(--white); border: none; border-radius: 999px; font-weight: 600; cursor: pointer; }
+.wa-handback-btn:disabled { opacity: 0.55; }
+.wa-status-banner { padding: 8px 14px; font-size: 13px; font-weight: 600; }
+.wa-status-banner.bot { background: #d8e6ee; color: var(--steel); }
+.wa-status-banner.human { background: #f3ead4; color: var(--warn); }
+.wa-thread-scroll { flex: 1; }
+.wa-guard-banner { background: #f6d9d2; color: var(--coral-dark); font-size: 13px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.bubble.customer { background: var(--white); border: 1px solid var(--line); border-bottom-left-radius: 5px; }
+.bubble.bot { background: #d8e6ee; border-bottom-left-radius: 5px; }
+.bubble.human { background: var(--steel); color: var(--white); margin-left: auto; border-bottom-right-radius: 5px; }
+.bubble-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.4px; opacity: 0.65; margin-bottom: 3px; }
+
+.wa-convo { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.wa-convo-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--coral); flex-shrink: 0; }
+.wa-convo-main { flex: 1; min-width: 0; }
+.wa-convo-name { font-weight: 700; font-size: 15px; }
+.wa-convo-preview { font-size: 13px; color: var(--charcoal-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wa-convo-time { font-size: 11px; color: var(--charcoal-soft); flex-shrink: 0; white-space: nowrap; }
+
 /* Bottom nav */
 .bottom-nav { display: flex; background: var(--white); border-top: 1px solid var(--line); padding-bottom: var(--safe-bottom); }
 .nav-btn { position: relative; flex: 1; background: transparent; border: none; padding: 9px 0 7px; display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--charcoal-soft); cursor: pointer; }
