@@ -1,5 +1,5 @@
 /* Parallax PA - service worker (offline shell + push) */
-const CACHE = "parallax-pa-v18";
+const CACHE = "parallax-pa-v19";
 const SHELL = [
   "./", "./index.html", "./styles.css", "./app.js", "./config.js",
   "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png",
@@ -44,17 +44,19 @@ self.addEventListener("push", (e) => {
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   // Focusing an existing window is NOT enough - it lands on whatever tab was
-  // last open, so a tap appeared to do nothing. Tell the page to switch to the
-  // Inbox, where the full text of the notification is listed.
+  // last open, so a tap appeared to do nothing. Tell the page which tab to open -
+  // Inbox by default, or whatever the payload named (e.g. "wa" for a WhatsApp
+  // message), so a customer reply lands on the thread, not buried in Inbox.
+  const tab = (e.notification.data && e.notification.data.tab) || "inbox";
   e.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       for (const c of list) {
         if ("focus" in c) {
-          try { c.postMessage({ type: "navigate", tab: "inbox" }); } catch (_) {}
+          try { c.postMessage({ type: "navigate", tab }); } catch (_) {}
           return c.focus();
         }
       }
-      if (self.clients.openWindow) return self.clients.openWindow("./index.html#inbox");
+      if (self.clients.openWindow) return self.clients.openWindow("./index.html#" + tab);
     })
   );
 });
