@@ -1,12 +1,13 @@
 /* Parallax PA - service worker (offline shell + push) */
-const CACHE = "parallax-pa-v19";
+const CACHE = "parallax-pa-v21";
 const SHELL = [
   "./", "./index.html", "./styles.css", "./app.js", "./config.js",
   "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png",
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {}));
+  // cache: "reload" skips the browser HTTP cache, so a new version never caches an old file beside a new one.
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).catch(() => {}));
   self.skipWaiting();
 });
 
@@ -19,10 +20,16 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
-  // Network-first for API/webhook calls; cache-first for the app shell.
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
+  // Network-first for the app shell: a phone always runs the files that were deployed together,
+  // never an old page beside a new script. The cache is only the offline fallback.
   e.respondWith(
-    caches.match(e.request).then((cached) => cached || fetch(e.request).catch(() => caches.match("./index.html")))
+    fetch(e.request, { cache: "no-cache" })
+      .then((res) => {
+        if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {}); }
+        return res;
+      })
+      .catch(() => caches.match(e.request).then((cached) => cached || caches.match("./index.html")))
   );
 });
 
