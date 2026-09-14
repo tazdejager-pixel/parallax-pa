@@ -57,7 +57,12 @@
     if (tab === "tasks") loadTasks();
     if (tab === "todo") loadTodos();
     if (tab === "chat") loadChatHistory();
-    if (tab === "wa") loadWaList();
+    if (tab === "wa") {
+      // Tapping WhatsApp always lands on the conversation list, not a thread left open earlier.
+      $("waThreadView").hidden = true;
+      $("waListView").hidden = false;
+      loadWaList();
+    }
   }
   document.querySelectorAll(".nav-btn").forEach((b) =>
     b.addEventListener("click", () => switchTab(b.dataset.tab))
@@ -910,10 +915,6 @@
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
 
-  /* ---------- Init ---------- */
-  initAuth();
-})();
-
   /* ---------- Opened from a notification ---------- */
   // The service worker sends us here after a tap. Without this, focusing an
   // already-open window left it on whatever tab it happened to be showing.
@@ -926,3 +927,7 @@
   navigator.serviceWorker && navigator.serviceWorker.addEventListener("message", (e) => {
     if (e.data && e.data.type === "navigate" && e.data.tab) switchTab(e.data.tab);
   });
+
+  /* ---------- Init ---------- */
+  initAuth();
+})();
