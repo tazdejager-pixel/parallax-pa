@@ -16,6 +16,7 @@ window.PA_CONFIG = {
     subscribe:  "/pa-subscribe",   // Slice 4 (push registration)
     structure:  "/pa-structure",   // Slice 5 (tidy a rambled note + suggest workspace)
     brief:      "/pa-brief",       // Slice 5 (spoken morning brief)
+    whatsapp:   "/pa-whatsapp",    // Step 7 (WhatsApp reply / hand back - never the raw token)
   },
 
   // Workspaces a task can be routed to (writes to workspace-registry/inbox/).
