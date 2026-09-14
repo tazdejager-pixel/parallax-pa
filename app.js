@@ -57,6 +57,7 @@
     if (tab === "tasks") loadTasks();
     if (tab === "todo") loadTodos();
     if (tab === "chat") loadChatHistory();
+    if (tab === "wa") loadWaList();
   }
   document.querySelectorAll(".nav-btn").forEach((b) =>
     b.addEventListener("click", () => switchTab(b.dataset.tab))
@@ -652,6 +653,189 @@
     if (n > 0) { badge.hidden = false; badge.textContent = n; } else { badge.hidden = true; }
   }
 
+  /* ---------- WHATSAPP (Step 7) ----------
+     Reads go straight to Supabase with the signed-in session (RLS already restricts
+     chat_sessions/chat_messages SELECT to an admin - chat_sessions_admin_select /
+     chat_messages_admin_select -> current_user_is_admin()). Every write (reply, hand
+     back) goes through the PA - WhatsApp n8n webhook, which is the only place the
+     WhatsApp access token exists - it never reaches this file or the browser. */
+  const WA_READ_PREFIX = "pa.waLastRead.";
+  function waLastRead(sessionId) {
+    try { return localStorage.getItem(WA_READ_PREFIX + sessionId) || ""; } catch (_) { return ""; }
+  }
+  function waMarkRead(sessionId) {
+    try { localStorage.setItem(WA_READ_PREFIX + sessionId, new Date().toISOString()); } catch (_) {}
+  }
+  function waDisplayName(row) {
+    return "+" + (row.contact_phone || String(row.visitor_id || "").replace(/^wa:/, ""));
+  }
+  function waRole(m) {
+    return m.sender || (m.is_bot ? "bot" : "customer");
+  }
+
+  let waCurrentSession = null;
+
+  async function loadWaList() {
+    const list = $("waList");
+    try {
+      const { data: sessions, error } = await sb.from("chat_sessions")
+        .select("visitor_id, contact_phone, company, handover_until, last_activity_at")
+        .eq("channel", "whatsapp")
+        .order("last_activity_at", { ascending: false })
+        .limit(100);
+      if (error) throw error;
+      if (!sessions || !sessions.length) {
+        list.innerHTML = '<div class="inbox-empty">No WhatsApp conversations yet.</div>';
+        setBadge("waBadge", 0);
+        return;
+      }
+      const ids = sessions.map((s) => s.visitor_id);
+      const { data: msgs } = await sb.from("chat_messages")
+        .select("session_id, message, sent_at, is_bot, sender")
+        .eq("channel", "whatsapp")
+        .in("session_id", ids)
+        .order("sent_at", { ascending: false })
+        .limit(500);
+      const lastBySession = new Map();
+      (msgs || []).forEach((m) => { if (!lastBySession.has(m.session_id)) lastBySession.set(m.session_id, m); });
+
+      list.innerHTML = "";
+      let unreadCount = 0;
+      sessions.forEach((s) => {
+        const last = lastBySession.get(s.visitor_id);
+        const isUnread = !!(last && new Date(s.last_activity_at || 0) > new Date(waLastRead(s.visitor_id) || 0));
+        if (isUnread) unreadCount++;
+        const row = document.createElement("div");
+        row.className = "inbox-card wa-convo";
+        row.innerHTML =
+          '<span class="wa-convo-dot" style="' + (isUnread ? "" : "visibility:hidden") + '"></span>' +
+          '<div class="wa-convo-main">' +
+          '<div class="wa-convo-name">' + escapeHtml(waDisplayName(s)) +
+          (s.company ? ' <span style="color:var(--charcoal-soft);font-weight:400;">- ' + escapeHtml(s.company) + '</span>' : '') +
+          '</div>' +
+          '<div class="wa-convo-preview">' + escapeHtml(last ? last.message : "") + '</div>' +
+          '</div>' +
+          '<div class="wa-convo-time">' + (s.last_activity_at ? new Date(s.last_activity_at).toLocaleString() : "") + '</div>';
+        row.addEventListener("click", () => openWaThread(s));
+        list.appendChild(row);
+      });
+      setBadge("waBadge", unreadCount);
+    } catch (e) {
+      list.innerHTML = '<div class="inbox-empty">Could not load - check connection.</div>';
+    }
+  }
+
+  async function openWaThread(sessionRow) {
+    waCurrentSession = sessionRow.visitor_id;
+    $("waListView").hidden = true;
+    $("waThreadView").hidden = false;
+    $("waThreadTitle").textContent = waDisplayName(sessionRow) + (sessionRow.company ? " - " + sessionRow.company : "");
+    await renderWaThread();
+    waMarkRead(waCurrentSession);
+    loadWaList();
+  }
+
+  $("waBackBtn").addEventListener("click", () => {
+    $("waThreadView").hidden = true;
+    $("waListView").hidden = false;
+    waCurrentSession = null;
+  });
+
+  async function renderWaThread() {
+    if (!waCurrentSession) return;
+    const scroll = $("waThreadScroll");
+    const [{ data: sessionRows }, { data: msgs }] = await Promise.all([
+      sb.from("chat_sessions")
+        .select("visitor_id, contact_phone, company, handover_until, last_activity_at")
+        .eq("visitor_id", waCurrentSession).limit(1),
+      sb.from("chat_messages")
+        .select("id, message, is_bot, sender, sent_at")
+        .eq("session_id", waCurrentSession)
+        .eq("channel", "whatsapp")
+        .order("sent_at", { ascending: true })
+        .limit(500),
+    ]);
+    const session = (sessionRows || [])[0] || null;
+    const messages = msgs || [];
+
+    scroll.innerHTML = "";
+    messages.forEach((m) => {
+      const role = waRole(m);
+      const b = document.createElement("div");
+      b.className = "bubble " + role;
+      const label = document.createElement("div");
+      label.className = "bubble-label";
+      label.textContent = role === "bot" ? "Bot" : role === "human" ? "You" : "Them";
+      const txt = document.createElement("div");
+      txt.textContent = m.message;
+      b.appendChild(label);
+      b.appendChild(txt);
+      scroll.appendChild(b);
+    });
+    scroll.scrollTop = scroll.scrollHeight;
+
+    const banner = $("waStatusBanner");
+    const handoverUntil = session && session.handover_until ? new Date(session.handover_until) : null;
+    const isHandedOver = !!(handoverUntil && handoverUntil.getTime() > Date.now());
+    if (isHandedOver) {
+      banner.className = "wa-status-banner human";
+      banner.textContent = "You have taken over - the bot is quiet until " +
+        handoverUntil.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ".";
+      $("waHandbackBtn").hidden = false;
+    } else {
+      banner.className = "wa-status-banner bot";
+      banner.textContent = "Bot is answering.";
+      $("waHandbackBtn").hidden = true;
+    }
+
+    // 24-hour guard: WhatsApp only allows a free-form reply within 24h of THEIR last message.
+    const lastCustomerMsg = messages.filter((m) => waRole(m) === "customer").slice(-1)[0];
+    const lastInboundAt = lastCustomerMsg ? new Date(lastCustomerMsg.sent_at) : null;
+    const windowOpen = !!(lastInboundAt && (Date.now() - lastInboundAt.getTime()) < 24 * 60 * 60 * 1000);
+    $("waGuardBanner").hidden = windowOpen;
+    $("waInputRow").hidden = !windowOpen;
+  }
+
+  $("waHandbackBtn").addEventListener("click", async () => {
+    if (!waCurrentSession || !session) return;
+    $("waHandbackBtn").disabled = true;
+    try {
+      const res = await fetch(webhook("whatsapp"), {
+        method: "POST", headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ action: "handback", session_id: waCurrentSession }),
+      });
+      if (!res.ok) throw new Error("handback failed");
+      await renderWaThread();
+    } catch (e) {
+      alert("Couldn't hand back - check your connection and try again.");
+    } finally {
+      $("waHandbackBtn").disabled = false;
+    }
+  });
+
+  async function sendWaReply() {
+    const input = $("waInput");
+    const text = input.value.trim();
+    if (!text || !waCurrentSession || !session) return;
+    $("waSendBtn").disabled = true;
+    try {
+      const res = await fetch(webhook("whatsapp"), {
+        method: "POST", headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ action: "send", session_id: waCurrentSession, text }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) throw new Error(data.error || "send failed");
+      input.value = "";
+      await renderWaThread();
+    } catch (e) {
+      alert("Couldn't send - " + (e && e.message && e.message !== "send failed" ? e.message : "check your connection and try again."));
+    } finally {
+      $("waSendBtn").disabled = false;
+    }
+  }
+  $("waSendBtn").addEventListener("click", sendWaReply);
+  $("waInput").addEventListener("keydown", (e) => { if (e.key === "Enter") sendWaReply(); });
+
   /* ---------- TO-DO (shared list - Tarryn + PA both add; Tarryn ticks off) ---------- */
   async function loadTodos() {
     const list = $("todoList");
@@ -735,7 +919,7 @@
   // already-open window left it on whatever tab it happened to be showing.
   function openFromHash() {
     const t = (location.hash || "").replace("#", "");
-    if (["send", "chat", "tasks", "todo", "inbox"].includes(t)) switchTab(t);
+    if (["send", "chat", "tasks", "todo", "inbox", "wa"].includes(t)) switchTab(t);
   }
   window.addEventListener("hashchange", openFromHash);
   openFromHash();
