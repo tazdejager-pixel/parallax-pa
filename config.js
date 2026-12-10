@@ -36,7 +36,10 @@ window.PA_CONFIG = {
     // Added 03/09/2026. Kamb is the holding company and it owns the vault (the CEO
     // knowledge base). Without this option a batch of links for the vault had to be
     // tagged to an operating company, which filed it as post ideas instead.
-    { id: "kamb",      label: "Kamb - group / the vault" },
+    // Split 10/12/2026 at Tarryn's direction: Kamb Trading and The Board are two destinations.
+    // kamb keeps its id; board files into KAMB BOARD/intake/phone-tasks/.
+    { id: "kamb",      label: "Kamb Trading - finance, legal, compliance" },
+    { id: "board",     label: "The Board - links, posts, books, learning" },
   ],
 
   // Web Push public key (VAPID). The private half lives server-side (Supabase edge function pa-push).
