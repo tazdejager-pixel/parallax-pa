@@ -36,11 +36,10 @@
     const { error } = await sb.auth.signInWithPassword({ email, password });
     $("loginBtn").disabled = false;
     if (error) { err.textContent = "Sign-in failed - check email and password."; return; }
-    $("loginPassword").value = "";
     loadSettings();
   }
-  $("loginBtn").addEventListener("click", doLogin);
-  $("loginPassword").addEventListener("keydown", (e) => { if (e.key === "Enter") doLogin(); });
+  // A real <form> submit is what makes iPhone (and Chrome) offer to save the password.
+  $("loginForm").addEventListener("submit", (e) => { e.preventDefault(); doLogin(); });
   $("signOutBtn").addEventListener("click", async () => {
     await sb.auth.signOut();
     $("settingsSheet").hidden = true;
