@@ -213,11 +213,13 @@
         <span class="brand-pa">PA</span>
       </div>
       <p class="login-sub">Sign in to your assistant.</p>
+      <form id="loginForm" method="post" action="#" autocomplete="on">
       <label class="field-label" for="loginEmail">Email</label>
-      <input id="loginEmail" class="login-input" type="email" autocomplete="username" inputmode="email">
+      <input id="loginEmail" name="username" class="login-input" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false">
       <label class="field-label" for="loginPassword">Password</label>
-      <input id="loginPassword" class="login-input" type="password" autocomplete="current-password">
-      <button id="loginBtn" class="primary-btn">Sign in</button>
+      <input id="loginPassword" name="password" class="login-input" type="password" autocomplete="current-password">
+      <button id="loginBtn" type="submit" class="primary-btn">Sign in</button>
+      </form>
       <div id="loginError" class="result-line err"></div>
     </div>
   </div>
